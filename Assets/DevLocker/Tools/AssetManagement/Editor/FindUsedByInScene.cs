@@ -20,11 +20,19 @@ namespace DevLocker.Tools.AssetManagement
 		private struct Result
 		{
 			public Object TargetObj;
+#if UNITY_6000_3_OR_NEWER
+			public EntityId GameObjectInstanceID;
+#else
 			public int GameObjectInstanceID;
+#endif
 			public string TargetObjTypeName;
 			public string PropertyName;
 
+#if UNITY_6000_3_OR_NEWER
+			public Result(Object obj, EntityId instanceId, string propertyName)
+#else
 			public Result(Object obj, int instanceId, string propertyName)
+#endif
 			{
 				TargetObj = obj;
 				GameObjectInstanceID = instanceId;
@@ -36,7 +44,11 @@ namespace DevLocker.Tools.AssetManagement
 		[Serializable]
 		private struct HierarchySummaryResult
 		{
+#if UNITY_6000_3_OR_NEWER
+			public EntityId GameObjectInstanceID;
+#else
 			public int GameObjectInstanceID;
+#endif
 			public string Summary;
 		}
 
@@ -139,7 +151,7 @@ namespace DevLocker.Tools.AssetManagement
 			EditorPrefs.SetInt("DevLocker.UsedBy.SelectionTracking", (int)m_SelectionTracking);
 
 			Selection.selectionChanged -= OnSelectionChange;
-			EditorApplication.hierarchyWindowItemOnGUI -= OnHierarchyWindowItemOnGUI;
+			//EditorApplication.hierarchyWindowItemOnGUI -= OnHierarchyWindowItemOnGUI;
 
 			EditorApplication.RepaintHierarchyWindow();
 
@@ -187,26 +199,26 @@ namespace DevLocker.Tools.AssetManagement
 			}
 		}
 
-		private void OnHierarchyWindowItemOnGUI(int instanceID, Rect selectionRect)
-		{
-			if (RefreshButtonContent == null) {
-				InitStyles();
-			}
-
-			foreach (HierarchySummaryResult result in m_HierarchyReferences) {
-				if (result.GameObjectInstanceID == instanceID) {
-
-					Color prevColor = GUI.color;
-					GUI.color = new Color(0.9f, 0.6f, 0.3f, 0.3f);
-
-					GUI.Box(selectionRect, new GUIContent("", result.Summary), HierarchyUsedByStyle);
-
-					GUI.color = prevColor;
-
-					break;
-				}
-			}
-		}
+		//private void OnHierarchyWindowItemOnGUI(int instanceID, Rect selectionRect)
+		//{
+		//	if (RefreshButtonContent == null) {
+		//		InitStyles();
+		//	}
+		//
+		//	foreach (HierarchySummaryResult result in m_HierarchyReferences) {
+		//		if (result.GameObjectInstanceID == instanceID) {
+		//
+		//			Color prevColor = GUI.color;
+		//			GUI.color = new Color(0.9f, 0.6f, 0.3f, 0.3f);
+		//
+		//			GUI.Box(selectionRect, new GUIContent("", result.Summary), HierarchyUsedByStyle);
+		//
+		//			GUI.color = prevColor;
+		//
+		//			break;
+		//		}
+		//	}
+		//}
 
 		private bool TrySelect(Object obj)
 		{
@@ -343,7 +355,11 @@ namespace DevLocker.Tools.AssetManagement
 							;
 
 						if (sp.objectReferenceValue == m_SelectedObject) {
+#if UNITY_6000_3_OR_NEWER
+							EntityId instanceId = component.gameObject.GetEntityId();
+#else
 							int instanceId = component.gameObject.GetInstanceID();
+#endif
 							m_References.Add(new Result(component, instanceId, propName));
 
 							hierarchyResults.TryGetValue(instanceId, out hierarchyResult);
@@ -355,7 +371,11 @@ namespace DevLocker.Tools.AssetManagement
 
 						if (m_SelectedObject is GameObject && sp.objectReferenceValue is Component targetComponent) {
 							if (targetComponent && targetComponent.gameObject == m_SelectedObject) {
+#if UNITY_6000_3_OR_NEWER
+								EntityId instanceId = component.gameObject.GetEntityId();
+#else
 								int instanceId = component.gameObject.GetInstanceID();
+#endif
 								m_References.Add(new Result(component, instanceId, propName));
 
 								hierarchyResults.TryGetValue(instanceId, out hierarchyResult);
@@ -372,7 +392,11 @@ namespace DevLocker.Tools.AssetManagement
 							string refAssetPath = AssetDatabase.GetAssetPath(sp.objectReferenceValue);
 
 							if (!string.IsNullOrEmpty(refAssetPath) && refAssetPath == selectedAssetPath) {
+#if UNITY_6000_3_OR_NEWER
+								EntityId instanceId = component.gameObject.GetEntityId();
+#else
 								int instanceId = component.gameObject.GetInstanceID();
+#endif
 								m_References.Add(new Result(component, instanceId, propName));
 
 								hierarchyResults.TryGetValue(instanceId, out hierarchyResult);
@@ -574,7 +598,11 @@ namespace DevLocker.Tools.AssetManagement
 				if (result.TargetObj == null)
 					continue;
 
+#if UNITY_6000_3_OR_NEWER
+				GameObject resultGO = (GameObject) EditorUtility.EntityIdToObject(result.GameObjectInstanceID);
+#else
 				GameObject resultGO = (GameObject) EditorUtility.InstanceIDToObject(result.GameObjectInstanceID);
+#endif
 
 				string resultTypeName = result.TargetObj.GetType().Name;
 
