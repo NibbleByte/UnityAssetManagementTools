@@ -11,6 +11,7 @@ Small collection of tools for Unity used to manage your assets. Part of the [Dev
 * [Search Duplicate Assets](#search-duplicate-assets)
 * [Search References Fast!](#search-references-fast)
 * [Search Prefabs Components](#search-prefabs-components)
+* [Find References In Scene](#find-references-in-scene)
 * [Asset Context Menus](#asset-context-menus)
 
 ## Installation
