@@ -18,6 +18,9 @@ namespace DevLocker.Tools.AssetManagement
 	/// Mass search and rename assets tool.
 	/// Can specify pattern for rename.
 	/// </summary>
+#if UNITY_6000_7_OR_NEWER
+	[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
 	public class MultiRenameTool : EditorWindow
 	{
 		[MenuItem("Tools/Asset Management/Multi-Rename Tool", false, 65)]
@@ -123,7 +126,7 @@ namespace DevLocker.Tools.AssetManagement
 		private const string CountersPattern = @"\d";
 		private readonly Color ErrorColor = new Color(0.801f, 0.472f, 0.472f);
 
-		private static char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
+		private readonly static char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
 
 		[Serializable]
 		private class RenameData

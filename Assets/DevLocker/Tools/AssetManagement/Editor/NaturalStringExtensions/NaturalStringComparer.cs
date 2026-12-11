@@ -27,21 +27,24 @@ namespace DevLocker.Tools.AssetManagement.NaturalStringExtensions
     /// <summary>
     /// A comparer to compare any two strings using natural sorting.
     /// </summary>
+#if UNITY_6000_7_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public class NaturalStringComparer : INaturalStringComparer
     {
         private readonly StringComparison _comparisonType;
         private readonly IComparer<string> _comparer;
 
-        /// <summary>
-        /// Compare strings using natural ordinal (binary) sort rules.
-        /// </summary>
-        public static INaturalStringComparer Ordinal { get; } =
+		/// <summary>
+		/// Compare strings using natural ordinal (binary) sort rules.
+		/// </summary>
+		public static INaturalStringComparer Ordinal { get; } =
             new NaturalStringComparer(StringComparison.Ordinal);
 
-        /// <summary>
-        /// Compare strings using natural ordinal (binary) sort rules and ignoring the case of the strings being compared.
-        /// </summary>
-        public static INaturalStringComparer OrdinalIgnoreCase { get; } =
+		/// <summary>
+		/// Compare strings using natural ordinal (binary) sort rules and ignoring the case of the strings being compared.
+		/// </summary>
+		public static INaturalStringComparer OrdinalIgnoreCase { get; } =
             new NaturalStringComparer(StringComparison.OrdinalIgnoreCase);
 
         /// <summary>

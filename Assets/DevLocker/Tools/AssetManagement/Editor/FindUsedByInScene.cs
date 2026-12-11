@@ -306,7 +306,11 @@ namespace DevLocker.Tools.AssetManagement
 
 		private void SearchSelected(GameObject go, float progress, float progressStepRange)
 		{
+#if UNITY_6000_3_OR_NEWER
+			var hierarchyResults = new Dictionary<EntityId, HierarchySummaryResult>();
+#else
 			var hierarchyResults = new Dictionary<int, HierarchySummaryResult>();
+#endif
 			HierarchySummaryResult hierarchyResult;
 
 			if (SearchIsSlow) {
@@ -435,7 +439,11 @@ namespace DevLocker.Tools.AssetManagement
 					}
 				}
 
+#if UNITY_6000_3_OR_NEWER
+				m_References.AddRange(prefabInstanceReferences.Select(r => new Result(r, r.GetEntityId(), "<Prefab Instance>")));
+#else
 				m_References.AddRange(prefabInstanceReferences.Select(r => new Result(r, r.GetInstanceID(), "<Prefab Instance>")));
+#endif
 			}
 
 			m_HierarchyReferences.AddRange(hierarchyResults.Values.Select(r => {

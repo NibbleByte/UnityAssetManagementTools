@@ -106,12 +106,12 @@ namespace DevLocker.Tools
 
 #if UNITY_EDITOR_WIN
 
-		private static string[] _notepadPaths = new string[] {
+		private static readonly string[] _notepadPaths = new string[] {
 			@"C:\Program Files\Notepad++\notepad++.exe",
 			@"C:\Program Files (x86)\Notepad++\notepad++.exe",
 			@"C:\Programs\Notepad++\notepad++.exe",
 		};
-		private static string[] _sublimePaths = new string[] {
+		private static readonly string[] _sublimePaths = new string[] {
 			@"c:\Program Files\Sublime Text\sublime_text.exe",
 			@"c:\Program Files\Sublime Text\subl.exe",
 			@"C:\Program Files\Sublime Text 3\sublime_text.exe",

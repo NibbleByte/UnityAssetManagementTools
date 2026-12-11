@@ -134,8 +134,11 @@ namespace DevLocker.Tools.AssetManagement
 				})
 				.ToArray();
 
-
+#if UNITY_6000_7_OR_NEWER
+			var allTypes = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().SelectMany(a => a.GetTypes()).ToList();
+#else
 			var allTypes = AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetTypes()).ToList();
+#endif
 			foreach (var pattern in searchPattern.SelectMany(v => v)) {
 				var foundType = allTypes.FirstOrDefault(t => t.Name == pattern.Value);
 

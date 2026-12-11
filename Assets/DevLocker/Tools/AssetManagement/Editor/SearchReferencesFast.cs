@@ -5,8 +5,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEditor;
@@ -22,6 +20,9 @@ namespace DevLocker.Tools.AssetManagement
 	/// Search is done by text (instead of loading all the assets) and works only with text assets set in unity.
 	/// Created by Filip Slavov to serve the mighty Vesselin Jilov at Snapshot Games.
 	/// </summary>
+#if UNITY_6000_7_OR_NEWER
+	[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
 	public class SearchReferencesFast : EditorWindow
 	{
 		public interface IResultProcessor
@@ -30,19 +31,7 @@ namespace DevLocker.Tools.AssetManagement
 			public void ProcessResults(IEnumerable<UnityEngine.Object> objects);
 		}
 
-		private static readonly List<IResultProcessor> ResultProcessors;
-
-		static SearchReferencesFast()
-		{
-			var implementingTypes =  TypeCache.GetTypesDerivedFrom<IResultProcessor>().ToList();
-
-			ResultProcessors = new List<IResultProcessor>();
-
-			foreach (var implType in implementingTypes) {
-				var resultProcessor = (IResultProcessor) Activator.CreateInstance(implType);
-				ResultProcessors.Add(resultProcessor);
-			}
-		}
+		private List<IResultProcessor> ResultProcessors = null;
 
 		[MenuItem("Tools/Asset Management/Search References (FAST)", false, 61)]
 		static void Init()
@@ -128,7 +117,7 @@ namespace DevLocker.Tools.AssetManagement
 
 		private List<SavedSearchResult> m_SavedResults = new List<SavedSearchResult>();
 		private int m_SavedResultsIndex = 0;
-		private string m_SavedResultsFileLocation => $"UserSettings/{nameof(SearchReferencesFast)}_SavedResults.dat";
+		private string m_SavedResultsFileLocation => $"UserSettings/{nameof(SearchReferencesFast)}_SavedResults.json";
 
 		private ResultsViewMode m_ResultsViewMode;
 		private ResultsPathMode m_ResultsPathMode;
@@ -192,11 +181,37 @@ namespace DevLocker.Tools.AssetManagement
 			m_SerializedObject = new SerializedObject(this);
 
 			if (File.Exists(m_SavedResultsFileLocation) && m_SavedResults.Count == 0) {
-				using (FileStream fileStream = File.Open(m_SavedResultsFileLocation, FileMode.Open)) {
-					var fileSerializer = new BinaryFormatter();
-					m_SavedResults = (List<SavedSearchResult>) fileSerializer.Deserialize(fileStream);
+				try {
+					var savedFile = new SavedSearchResultsFile();
+					EditorJsonUtility.FromJsonOverwrite(File.ReadAllText(m_SavedResultsFileLocation), savedFile);
+					m_SavedResults = savedFile.Entries ?? new List<SavedSearchResult>();
+				}
+				catch (Exception ex) {
+					Debug.LogException(ex);
+					m_SavedResults = new List<SavedSearchResult>();
 				}
 			}
+		}
+
+		private void WriteSavedResults()
+		{
+			if (m_SavedResults.Count == 0) {
+				if (File.Exists(m_SavedResultsFileLocation)) {
+					File.Delete(m_SavedResultsFileLocation);
+				}
+				return;
+			}
+
+			var savedFile = new SavedSearchResultsFile() { Entries = m_SavedResults };
+			File.WriteAllText(m_SavedResultsFileLocation, EditorJsonUtility.ToJson(savedFile));
+		}
+
+		// Deep copy, so the saved entry and the live results don't share instances.
+		private static SearchResult CloneSearchResult(SearchResult result)
+		{
+			var clone = new SearchResult();
+			EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(result), clone);
+			return clone;
 		}
 
 		private void OnDisable()
@@ -288,6 +303,17 @@ namespace DevLocker.Tools.AssetManagement
 
 			if (BoldedFoldoutStyle == null) {
 				InitStyles();
+			}
+
+			if (ResultProcessors == null) {
+				var implementingTypes = TypeCache.GetTypesDerivedFrom<IResultProcessor>().ToList();
+
+				ResultProcessors = new List<IResultProcessor>();
+
+				foreach (var implType in implementingTypes) {
+					var resultProcessor = (IResultProcessor)Activator.CreateInstance(implType);
+					ResultProcessors.Add(resultProcessor);
+				}
 			}
 
 			if (m_ShowPreferences) {
@@ -1327,63 +1353,36 @@ namespace DevLocker.Tools.AssetManagement
 
 			if (GUILayout.Button(AddSavedSearchResultsLabel) && m_CurrentResults != null) {
 
-				using (MemoryStream memoryStream = new MemoryStream()) {
-					var serializer = new BinaryFormatter();
-					serializer.Serialize(memoryStream, m_CurrentResults);
+				m_SavedResults.Insert(0, new SavedSearchResult() {
+					Name = $"{DateTime.Now:yyyy-MM-dd  HH:mm:ss} | {m_CurrentResults.SearchResults.Count} Entries",
+					Result = CloneSearchResult(m_CurrentResults),
+				});
+				m_SavedResultsIndex = 0;
 
-					m_SavedResults.Insert(0, new SavedSearchResult() {
-						Name = $"{DateTime.Now:yyyy-MM-dd  HH:mm:ss} | {m_CurrentResults.SearchResults.Count} Entries",
-						SerializedSearchResult = memoryStream.ToArray(),
-					});
-					m_SavedResultsIndex = 0;
-
-					using (FileStream fileStream = File.Open(m_SavedResultsFileLocation, FileMode.Create)) {
-						var fileSerializer = new BinaryFormatter();
-						fileSerializer.Serialize(fileStream, m_SavedResults);
-					}
-				}
+				WriteSavedResults();
 			}
 
 			EditorGUI.BeginDisabledGroup(m_SavedResults.Count == 0);
 
 			if (GUILayout.Button(SetSavedSearchResultsLabel) && m_CurrentResults != null && EditorUtility.DisplayDialog("Overwrite save entry?", "Are you sure you want to overwrite the selected save entry?", "Yes", "No")) {
 
-				using (MemoryStream memoryStream = new MemoryStream()) {
-					var serializer = new BinaryFormatter();
-					serializer.Serialize(memoryStream, m_CurrentResults);
+				m_SavedResults[m_SavedResultsIndex] = new SavedSearchResult() {
+					Name = $"{DateTime.Now:yyyy-MM-dd  HH:mm:ss} | {m_CurrentResults.SearchResults.Count} Entries",
+					Result = CloneSearchResult(m_CurrentResults),
+				};
 
-					m_SavedResults[m_SavedResultsIndex] = new SavedSearchResult() {
-						Name = $"{DateTime.Now:yyyy-MM-dd  HH:mm:ss} | {m_CurrentResults.SearchResults.Count} Entries",
-						SerializedSearchResult = memoryStream.ToArray(),
-					};
-
-					using (FileStream fileStream = File.Open(m_SavedResultsFileLocation, FileMode.Create)) {
-						var fileSerializer = new BinaryFormatter();
-						fileSerializer.Serialize(fileStream, m_SavedResults);
-					}
-				}
+				WriteSavedResults();
 			}
 
 			if (GUILayout.Button(LoadSavedResultsLabel) && m_SavedResults.Count > 0) {
-
-				using (MemoryStream memoryStream = new MemoryStream(m_SavedResults[m_SavedResultsIndex].SerializedSearchResult)) {
-					var serializer = new BinaryFormatter();
-					AddNewResultsEntry((SearchResult)serializer.Deserialize(memoryStream));
-				}
+				AddNewResultsEntry(CloneSearchResult(m_SavedResults[m_SavedResultsIndex].Result));
 			}
 
 			if (GUILayout.Button(DeleteSavedResultsLabel) && m_SavedResults.Count > 0 && EditorUtility.DisplayDialog("Delete save entry?", "Are you sure you want to delete the selected save entry?", "Yes", "No")) {
 				m_SavedResults.RemoveAt(m_SavedResultsIndex);
 				m_SavedResultsIndex = Mathf.Clamp(m_SavedResultsIndex, 0, m_SavedResults.Count - 1);
 
-				if (m_SavedResults.Count != 0) {
-					using (FileStream fileStream = File.Open(m_SavedResultsFileLocation, FileMode.Create)) {
-						var fileSerializer = new BinaryFormatter();
-						fileSerializer.Serialize(fileStream, m_SavedResults);
-					}
-				} else if (File.Exists(m_SavedResultsFileLocation)) {
-					File.Delete(m_SavedResultsFileLocation);
-				}
+				WriteSavedResults();
 			}
 
 			EditorGUI.EndDisabledGroup();
@@ -1871,7 +1870,7 @@ namespace DevLocker.Tools.AssetManagement
 		}
 
 		[Serializable]
-		private class SearchResultData : ISerializable
+		private class SearchResultData
 		{
 			// NOTE: This class is re-used for storing and rendering combined results - searches per result object.
 			public AssetHandle Root;
@@ -1879,41 +1878,21 @@ namespace DevLocker.Tools.AssetManagement
 
 			// GUI
 			public bool ShowDetails = true;
-			public GameObject ReplacePrefab;
-
-
-			#region Serialization
-
-			public SearchResultData()
-			{ }
-
-			private SearchResultData(SerializationInfo info, StreamingContext context)
-			{
-				Root = (AssetHandle) info.GetValue(nameof(Root), typeof(AssetHandle));
-				Found = ((AssetHandle[])info.GetValue(nameof(Found), typeof(AssetHandle[]))).ToList();
-
-				ShowDetails = info.GetBoolean(nameof(ShowDetails));
-				ReplacePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(info.GetString(nameof(ReplacePrefab))));
-			}
-
-
-			public void GetObjectData(SerializationInfo info, StreamingContext context)
-			{
-				info.AddValue(nameof(Root), Root);
-				info.AddValue(nameof(Found), Found.ToArray());
-
-				info.AddValue(nameof(ShowDetails), ShowDetails);
-				info.AddValue(nameof(ReplacePrefab), AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(ReplacePrefab)));
-			}
-
-			#endregion
+			public GameObject ReplacePrefab;	// EditorJsonUtility stores asset references as guid + fileID.
 		}
 
 		[Serializable]
 		private struct SavedSearchResult
 		{
 			public string Name;
-			public byte[] SerializedSearchResult;
+			public SearchResult Result;
+		}
+
+		// JsonUtility can't serialize a list at the root, so wrap it.
+		[Serializable]
+		private class SavedSearchResultsFile
+		{
+			public List<SavedSearchResult> Entries = new List<SavedSearchResult>();
 		}
 
 		private class ProgressHandle

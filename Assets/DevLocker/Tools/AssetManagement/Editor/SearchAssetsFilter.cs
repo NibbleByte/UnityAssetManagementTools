@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.Serialization;
 using UnityEditor;
 using UnityEngine;
 
@@ -15,8 +14,11 @@ namespace DevLocker.Tools.AssetManagement
 	/// Control for selecting types of assets to search for.
 	/// Used in other tools.
 	/// </summary>
+#if UNITY_6000_7_OR_NEWER
+	[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
 	[Serializable]
-	public class SearchAssetsFilter : ISerializable
+	public class SearchAssetsFilter
 	{
 		public enum SearchFilterType
 		{
@@ -94,21 +96,23 @@ namespace DevLocker.Tools.AssetManagement
 			}
 		}
 
-		private bool m_IncludeFoldout = false;
-		private string m_IncludeFolders = "";
+		[SerializeField] private bool m_IncludeFoldout = false;
+		[SerializeField] private string m_IncludeFolders = "";
 
-		private bool m_ExcludeFoldout = false;
-		private string m_ExcludeFolders = "";
+		[SerializeField] private bool m_ExcludeFoldout = false;
+		[SerializeField] private string m_ExcludeFolders = "";
 
 		private static GUIStyle DragDropZoneStyle = null;
 
 		public bool ExcludePackages;
 		public List<string> ExcludePreferences = new List<string>();
 
-		private string m_SearchFilter = "";
+		[SerializeField] private string m_SearchFilter = "";
 		public string SearchFilter => m_SearchFilter;
 		public List<SearchFilterType> HideSearchFilters = new List<SearchFilterType>();
 
+		// Not serialized on purpose - static setup, filled by the field initializer.
+		[NonSerialized]
 		private List<GUISearchFilter> m_SearchFilterTypes = new List<GUISearchFilter>()
 		{
 			new GUISearchFilter(SearchFilterType.Scenes, "t:Scene"),
@@ -123,39 +127,6 @@ namespace DevLocker.Tools.AssetManagement
 		};
 
 		public SearchAssetsFilter() { }
-
-		#region Serialization
-
-		private SearchAssetsFilter(SerializationInfo info, StreamingContext context)
-		{
-			m_IncludeFoldout = info.GetBoolean(nameof(m_IncludeFoldout));
-			m_IncludeFolders = info.GetString(nameof(m_IncludeFolders));
-
-			m_ExcludeFoldout = info.GetBoolean(nameof(m_ExcludeFoldout));
-			m_ExcludeFolders = info.GetString(nameof(m_ExcludeFolders));
-
-			ExcludePackages = info.GetBoolean(nameof(ExcludePackages));
-			ExcludePreferences = (List<string>) info.GetValue(nameof(ExcludePreferences), typeof(List<string>));
-
-			m_SearchFilter = info.GetString(nameof(m_SearchFilter));
-		}
-
-
-		public void GetObjectData(SerializationInfo info, StreamingContext context)
-		{
-			info.AddValue(nameof(m_IncludeFoldout), m_IncludeFoldout);
-			info.AddValue(nameof(m_IncludeFolders), m_IncludeFolders);
-
-			info.AddValue(nameof(m_ExcludeFoldout), m_ExcludeFoldout);
-			info.AddValue(nameof(m_ExcludeFolders), m_ExcludeFolders);
-
-			info.AddValue(nameof(ExcludePackages), ExcludePackages);
-			info.AddValue(nameof(ExcludePreferences), ExcludePreferences);
-
-			info.AddValue(nameof(m_SearchFilter), m_SearchFilter);
-		}
-
-		#endregion
 
 		public void SetSearchFilterType(SearchFilterType searchFilterType, bool enable)
 		{
